@@ -44,13 +44,14 @@ const homeFor = () => (!me ? '#/login' : me.rol === 'alumno' ? '#/justificantes'
 
 // ------------------------------------------------------------------ estructura general
 const NAV = {
-  10: [['modulos', 'Módulos'], ['solicitudes', 'Solicitudes'], ['justificantes', 'Justificantes'], ['alumnos', 'Alumnos'], ['empleados', 'Empleados'], ['tutorados', 'Tutorados'], ['tipos', 'Tipos de empleado']],
-  11: [['solicitudes', 'Solicitudes']],
-  12: [['modulos', 'Módulos'], ['justificantes', 'Justificantes'], ['alumnos', 'Alumnos'], ['tutorados', 'Mis grupos']],
+  10: [['modulos', 'Módulos'], ['solicitudes', 'Solicitudes'], ['justificantes', 'Justificantes'], ['alumnos', 'Alumnos'], ['empleados', 'Empleados'], ['tutorados', 'Tutorados'], ['tipos', 'Tipos de empleado'], ['/reporte', 'Reporte']],
+  11: [['solicitudes', 'Solicitudes'], ['/reporte', 'Reporte']],
+  12: [['modulos', 'Módulos'], ['justificantes', 'Justificantes'], ['alumnos', 'Alumnos'], ['tutorados', 'Mis grupos'], ['/reporte', 'Reporte']],
   alumno: [['justificantes', 'Mis justificantes']],
 };
 function shell(html, current) {
-  const links = (NAV[me.rol] || []).map(([r, l]) => `<a href="#/${r}"${current === r ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  // Las rutas que empiezan con "/" son páginas generadas en el servidor con Jinja2 (por ejemplo /reporte).
+  const links = (NAV[me.rol] || []).map(([r, l]) => `<a href="${r.startsWith('/') ? r : '#/' + r}"${current === r ? ' aria-current="page"' : ''}>${l}</a>`).join('');
   $('#app').innerHTML = `
     <header class="topbar"><div class="in">
       <img src="img/logo.jpeg" alt="UTNG">

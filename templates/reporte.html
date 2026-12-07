@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{#- Vista del reporte: la tabla se genera en el servidor con Jinja2 a partir del modelo de justificantes. -#}
+{% block head %}<style>.counters{grid-template-columns:repeat(4,1fr)}@media (max-width:640px){.counters{grid-template-columns:repeat(2,1fr)}}</style>{% endblock %}
+{% block contenido %}
+<header class="topbar"><div class="in">
+  <img src="{{ url_for('static', filename='img/logo.jpeg') }}" alt="UTNG">
+  <span class="title">Justificantes</span>
+  <nav aria-label="Principal"><a href="/">Volver al sistema</a><a href="/reporte" aria-current="page">Reporte</a></nav>
+  <div class="user"><span>{{ usuario }} · {{ rol }}</span></div>
+</div></header>
+<main>
+  <div class="page-head"><div>
+    <h1>{{ titulo }}</h1>
+    <p>Generado el {{ generado }} · {{ justificantes|length }} justificante(s)</p>
+  </div></div>
+
+  <div class="counters">
+    {% for est in estatus_lista %}
+    <div class="counter"><b>{{ resumen[est] }}</b><span>{{ est }}</span></div>
+    {% endfor %}
+  </div>
+
+  <section class="card">
+    <form class="toolbar" method="get" action="/reporte">
+      <input type="search" name="q" value="{{ texto }}" placeholder="Buscar por alumno o número de control…" aria-label="Buscar">
+      <select name="estatus" aria-label="Filtrar por estatus">
+        <option value="">Todos los estatus</option>
+        {% for est in estatus_lista %}
+        <option value="{{ est }}" {% if est == estatus_sel %}selected{% endif %}>{{ est }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn primary" type="submit">Filtrar</button>
+      <button class="btn" type="button" onclick="window.print()">Imprimir</button>
+    </form>
+
+    {% if justificantes %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>ID</th><th>Fecha</th><th>Alumno</th><th>Cuatrimestre</th><th>Motivo</th><th>Días</th><th>Tutor</th><th>Estatus</th></tr></thead>
+      <tbody>
+      {% for j in justificantes %}
+        <tr>
+          <td>{{ j.idJustificante }}</td>
+          <td>{{ j.fechaSolicitud[8:10] }}/{{ j.fechaSolicitud[5:7] }}/{{ j.fechaSolicitud[0:4] }}</td>
+          <td>{{ j.alumnoNombre }} {{ j.alumnoApellidoPat }} {{ j.alumnoApellidoMat }}<br><span class="hint">{{ j.noControl }}</span></td>
+          <td>{{ j.cuatrimestre }}</td>
+          <td>{{ j.motivo }}</td>
+          <td>{{ j.diaJustificados.replace(',', ', ') }}</td>
+          <td>{{ j.tutorNombre }} {{ j.tutorApellidoPat }}</td>
+          <td><span class="badge {{ j.estatusJustificante }}">{{ j.estatusJustificante }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">No hay justificantes con esos criterios.</div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

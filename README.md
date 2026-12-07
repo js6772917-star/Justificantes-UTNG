@@ -1,7 +1,24 @@
 # Justificantes UTNG — versión web
 
 Migración de la aplicación de escritorio (Java Swing + MySQL) a una aplicación web.
-Backend en **Flask** (Python 3.9+) con **SQL Server** como base de datos; la interfaz es HTML/JS sin frameworks.
+Backend en **Flask** (Python 3.9+) con plantillas **Jinja2**, organizado con el patrón **MVC** y conectado a
+**SQL Server**.
+
+**Versión publicada:** https://justificantes-utng.onrender.com (Render + SQL Server en MonsterASP.NET).
+
+## Patrón MVC
+
+| Capa | Carpeta | Qué hace |
+|---|---|---|
+| **Modelo** | `models/` | Conexión a SQL Server (`database.py`), consultas y reglas de negocio de cada tabla (`alumno_model.py`, `empleado_model.py`, `tipo_empleado_model.py`, `tutorado_model.py`, `justificante_model.py`). |
+| **Vista** | `templates/` | Plantillas **Jinja2**: `base.html` (estructura común), `index.html` (pantalla principal) y `reporte.html` (reporte de justificantes generado en el servidor con `{% for %}`, filtros y conteo por estatus). Los estilos y scripts están en `public/`. |
+| **Controlador** | `controllers/` | Rutas de Flask agrupadas en *Blueprints*: reciben la petición, revisan la sesión y los permisos, llaman al modelo y responden con JSON o con una plantilla (`render_template`). |
+
+`app.py` solo crea la aplicación, registra los controladores y los manejadores de errores. `config.py` guarda la
+configuración (variables de entorno) y los catálogos.
+
+Flujo de ejemplo (reporte): el navegador pide `/reporte` → `controllers/vistas_controller.py` revisa la sesión →
+`models/justificante_model.py` consulta SQL Server → `templates/reporte.html` (Jinja2) arma la tabla HTML.
 
 ## Requisitos
 
@@ -86,10 +103,21 @@ Los alumnos entran con su número de control (pestaña «Soy alumno»), igual qu
 ## Estructura
 
 ```
-app.py           aplicación Flask: API, reglas de negocio, conexión y tablas de SQL Server
-database/        script .sql para crear la base en SSMS
-seed_demo.py     alumnos de ejemplo
-requirements.txt
-public/          interfaz (index.html, app.js, styles.css, img/)
-test/test_api.py pruebas de la API
+app.py                     crea la app de Flask y registra los controladores
+config.py                  conexión (variables de entorno) y catálogos
+models/                    MODELO
+  database.py              conexión a SQL Server, creación de tablas, consultas comunes
+  errores.py               errores y validaciones compartidas
+  alumno_model.py  empleado_model.py  tipo_empleado_model.py  tutorado_model.py  justificante_model.py
+controllers/               CONTROLADOR
+  vistas_controller.py     páginas con Jinja2 (/ y /reporte)
+  auth_controller.py       inicio y cierre de sesión
+  alumnos_controller.py  empleados_controller.py  tipos_controller.py  tutorados_controller.py  justificantes_controller.py
+  sesion.py                sesión y permisos
+templates/                 VISTA (Jinja2): base.html, index.html, reporte.html
+public/                    CSS, JavaScript e imágenes
+database/                  script .sql para crear la base en SSMS
+seed_demo.py               alumnos de ejemplo
+test/test_api.py           pruebas de la API
+Dockerfile                 imagen para publicar en Render
 ```

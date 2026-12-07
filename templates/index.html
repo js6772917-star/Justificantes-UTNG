@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{#- Vista principal: el contenedor #app lo llena public/app.js usando la API del controlador. -#}
+{% block contenido %}
+<div id="app"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
