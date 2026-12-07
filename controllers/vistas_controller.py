@@ -1,5 +1,5 @@
 """Controlador de las vistas: arma los datos y los manda a las plantillas Jinja2 (carpeta templates)."""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, redirect, render_template, request
 
@@ -9,6 +9,7 @@ from models import justificante_model
 from models.errores import s_
 
 bp = Blueprint("vistas", __name__)
+HORA_MEXICO = timezone(timedelta(hours=-6), "CST")  # el servidor de Render usa hora UTC
 
 
 @bp.get("/")
@@ -39,5 +40,5 @@ def reporte():
         estatus_lista=config.ESTATUS,
         estatus_sel=filtros["estatus"] or "",
         texto=texto,
-        generado=datetime.now().strftime("%d/%m/%Y %H:%M"),
+        generado=datetime.now(HORA_MEXICO).strftime("%d/%m/%Y %H:%M"),
     )
