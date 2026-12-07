@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 
 import pyodbc
 from flask import Flask, g, jsonify, request, send_from_directory, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +19,8 @@ DB_NAME = os.environ.get("DB_NAME", "JustificantesUTNG")
 DB_USER = os.environ.get("DB_USER", "")                        # vacío = autenticación de Windows
 DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
 DB_DRIVER = os.environ.get("DB_DRIVER", "")                    # vacío = se detecta solo
+# En el hosting la base ya se crea desde su panel: DB_CREAR=0 evita intentar crearla.
+DB_CREAR = os.environ.get("DB_CREAR", "1") == "1"
 
 MAX_JUSTIFICANTES = 3  # por alumno y cuatrimestre
 CUATRIMESTRES = ["Enero-Abril", "Mayo-Agosto", "Septiembre-Diciembre"]
@@ -112,16 +115,29 @@ def connect(database=None):
     return pyodbc.connect(conn_str(database or DB_NAME), autocommit=True, timeout=10)
 
 
+def connect_con_reintentos(database=None, intentos=6):
+    # La base está en otro servidor: si la primera conexión falla, se reintenta.
+    for i in range(1, intentos + 1):
+        try:
+            return connect(database)
+        except pyodbc.Error as e:
+            if i == intentos:
+                raise
+            print(f"La base no responde todavía (intento {i}/{intentos}): {e}. Reintentando en 10 s...")
+            time.sleep(10)
+
+
 def init_db(reset=False):
-    # 1) Crea la base de datos si no existe (conectándose a master).
-    m = connect("master")
-    if reset and DB_NAME.endswith("_test"):  # solo para las pruebas automáticas
-        m.execute(f"IF DB_ID('{DB_NAME}') IS NOT NULL BEGIN "
-                  f"ALTER DATABASE [{DB_NAME}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DB_NAME}]; END")
-    m.execute(f"IF DB_ID('{DB_NAME}') IS NULL CREATE DATABASE [{DB_NAME}]")
-    m.close()
+    # 1) Crea la base de datos si no existe (conectándose a master). En el hosting se omite (DB_CREAR=0).
+    if DB_CREAR:
+        m = connect_con_reintentos("master")
+        if reset and DB_NAME.endswith("_test"):  # solo para las pruebas automáticas
+            m.execute(f"IF DB_ID('{DB_NAME}') IS NOT NULL BEGIN "
+                      f"ALTER DATABASE [{DB_NAME}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DB_NAME}]; END")
+        m.execute(f"IF DB_ID('{DB_NAME}') IS NULL CREATE DATABASE [{DB_NAME}]")
+        m.close()
     # 2) Crea las tablas y los datos iniciales.
-    con = connect()
+    con = connect_con_reintentos()
     for sentencia in SCHEMA:
         con.execute(sentencia)
     if con.execute("SELECT COUNT(*) FROM tipoempleado").fetchone()[0] == 0:
@@ -151,6 +167,8 @@ def secret_key():
 
 init_db(reset=os.environ.get("DB_RESET") == "1")
 app = Flask(__name__, static_folder=os.path.join(BASE, "public"), static_url_path="")
+# Render pone un proxy delante de la app: así Flask ve la IP real del usuario (límite de intentos de login).
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or secret_key(),
     SESSION_COOKIE_HTTPONLY=True,
